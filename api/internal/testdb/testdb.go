@@ -27,12 +27,16 @@ func New(ctx context.Context) (*pgxpool.Pool, func(), error) {
 	id := uuid.New()
 	name := fmt.Sprintf("ledgerly_test_%x", id[:8])
 	quoted := pgx.Identifier{name}.Sanitize()
+	// Database names cannot be query parameters. quoted comes from random bytes
+	// and pgx.Identifier.Sanitize, never from input.
+	// nosemgrep: go.lang.security.audit.sqli.pgx-sqli.pgx-sqli
 	if _, err := admin.Exec(ctx, "CREATE DATABASE "+quoted); err != nil {
 		return nil, nil, fmt.Errorf("create test database: %w", err)
 	}
 	drop := func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
+		// nosemgrep: go.lang.security.audit.sqli.pgx-sqli.pgx-sqli
 		_, _ = admin.Exec(ctx, "DROP DATABASE "+quoted+" WITH (FORCE)")
 		_ = admin.Close(ctx)
 	}

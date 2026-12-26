@@ -1,0 +1,611 @@
+openapi: 3.0.3
+info:
+  title: Ledgerly API
+  version: 1.0.0
+  description: |
+    Shared household expenses. All amounts are integer cents. Every error has the
+    shape of the Error schema. Objects in households you do not belong to return 404.
+servers:
+  - url: http://localhost:8088
+    description: Local development only. Use HTTPS everywhere else.
+security:
+  - bearer: []
+
+paths:
+  /v1/health:
+    get:
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: The API and database are up.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Health"}}}
+        "503": {$ref: "#/components/responses/Error"}
+
+  /v1/auth/register:
+    post:
+      summary: Create an account and sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, displayName, password]
+              properties:
+                email: {type: string, format: email, maxLength: 254}
+                displayName: {type: string, minLength: 1, maxLength: 50}
+                password: {type: string, minLength: 10, maxLength: 128}
+      responses:
+        "201":
+          description: Account created.
+          content: {application/json: {schema: {$ref: "#/components/schemas/AuthResponse"}}}
+        "409": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /v1/auth/login:
+    post:
+      summary: Sign in
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: {type: string, format: email}
+                password: {type: string}
+      responses:
+        "200":
+          description: Signed in.
+          content: {application/json: {schema: {$ref: "#/components/schemas/AuthResponse"}}}
+        "401": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /v1/auth/refresh:
+    post:
+      summary: Rotate the refresh token
+      description: Each refresh token works once. Using one twice revokes the session (refresh_token_reused).
+      security: []
+      requestBody: {$ref: "#/components/requestBodies/RefreshToken"}
+      responses:
+        "200":
+          description: New token pair.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Tokens"}}}
+        "401": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /v1/auth/logout:
+    post:
+      summary: End the session that owns a refresh token
+      security: []
+      requestBody: {$ref: "#/components/requestBodies/RefreshToken"}
+      responses:
+        "204": {description: Signed out. Unknown tokens also return 204.}
+
+  /v1/auth/logout-all:
+    post:
+      summary: End every session of the current user
+      responses:
+        "204": {description: All sessions revoked.}
+        "401": {$ref: "#/components/responses/Error"}
+
+  /v1/auth/me:
+    get:
+      summary: Current user
+      responses:
+        "200":
+          description: The signed-in user.
+          content: {application/json: {schema: {$ref: "#/components/schemas/User"}}}
+        "401": {$ref: "#/components/responses/Error"}
+
+  /v1/households:
+    post:
+      summary: Create a household (you become its owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, currency]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 60}
+                currency: {$ref: "#/components/schemas/Currency"}
+      responses:
+        "201":
+          description: Created.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Household"}}}
+        "422": {$ref: "#/components/responses/Error"}
+    get:
+      summary: List my households
+      responses:
+        "200":
+          description: Households you belong to.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [households]
+                properties:
+                  households: {type: array, items: {$ref: "#/components/schemas/Household"}}
+
+  /v1/households/{householdID}:
+    parameters: [{$ref: "#/components/parameters/HouseholdID"}]
+    get:
+      summary: Get a household
+      responses:
+        "200":
+          description: The household.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Household"}}}
+        "404": {$ref: "#/components/responses/Error"}
+    patch:
+      summary: Rename (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: {type: string, minLength: 1, maxLength: 60}
+      responses:
+        "200":
+          description: Renamed.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Household"}}}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete the household and its data (owner)
+      responses:
+        "204": {description: Deleted.}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/invites:
+    parameters: [{$ref: "#/components/parameters/HouseholdID"}]
+    post:
+      summary: Create a single-use invite code (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                email: {type: string, format: email, description: "If given, the code is emailed."}
+      responses:
+        "201":
+          description: The code is returned only in this response.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [invite, code, emailSent]
+                properties:
+                  invite: {$ref: "#/components/schemas/Invite"}
+                  code: {type: string, example: 7KQ2-M9XF-4TBD-0HRA}
+                  emailSent: {type: boolean}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+    get:
+      summary: List unused invites (owner)
+      responses:
+        "200":
+          description: Pending invites. Codes cannot be read back.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [invites]
+                properties:
+                  invites: {type: array, items: {$ref: "#/components/schemas/Invite"}}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/invites/{inviteID}:
+    parameters:
+      - {$ref: "#/components/parameters/HouseholdID"}
+      - {name: inviteID, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      summary: Revoke an invite (owner)
+      responses:
+        "204": {description: Revoked.}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /v1/invites/accept:
+    post:
+      summary: Join a household with a code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code]
+              properties:
+                code: {type: string}
+      responses:
+        "200":
+          description: Joined.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Household"}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+        "429": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/members:
+    parameters: [{$ref: "#/components/parameters/HouseholdID"}]
+    get:
+      summary: List members
+      responses:
+        "200":
+          description: Current members.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [members]
+                properties:
+                  members: {type: array, items: {$ref: "#/components/schemas/Member"}}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/members/{userID}:
+    parameters:
+      - {$ref: "#/components/parameters/HouseholdID"}
+      - {name: userID, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      summary: Change a member's role (owner)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: {$ref: "#/components/schemas/Role"}
+      responses:
+        "204": {description: Changed.}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Remove a member (owner)
+      responses:
+        "204": {description: Removed.}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/leave:
+    parameters: [{$ref: "#/components/parameters/HouseholdID"}]
+    post:
+      summary: Leave the household
+      responses:
+        "204": {description: Left.}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/expenses:
+    parameters: [{$ref: "#/components/parameters/HouseholdID"}]
+    post:
+      summary: Add an expense
+      requestBody: {$ref: "#/components/requestBodies/Expense"}
+      responses:
+        "201":
+          description: Created.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Expense"}}}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+    get:
+      summary: List expenses, newest first
+      parameters:
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 100, default: 20}}
+        - {name: cursor, in: query, schema: {type: string}}
+        - {name: paidBy, in: query, schema: {type: string, format: uuid}}
+        - {name: category, in: query, schema: {$ref: "#/components/schemas/Category"}}
+        - {name: from, in: query, schema: {type: string, format: date}}
+        - {name: to, in: query, schema: {type: string, format: date}}
+        - {name: q, in: query, description: Text in the description., schema: {type: string, maxLength: 100}}
+      responses:
+        "200":
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [expenses, nextCursor]
+                properties:
+                  expenses: {type: array, items: {$ref: "#/components/schemas/Expense"}}
+                  nextCursor: {type: string, nullable: true}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/expenses/{expenseID}:
+    parameters:
+      - {$ref: "#/components/parameters/HouseholdID"}
+      - {name: expenseID, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      summary: Get an expense
+      responses:
+        "200":
+          description: The expense.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Expense"}}}
+        "404": {$ref: "#/components/responses/Error"}
+    put:
+      summary: Replace an expense (creator or owner)
+      requestBody: {$ref: "#/components/requestBodies/Expense"}
+      responses:
+        "200":
+          description: Updated.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Expense"}}}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "422": {$ref: "#/components/responses/Error"}
+    delete:
+      summary: Delete an expense (creator or owner)
+      responses:
+        "204": {description: Deleted.}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/balances:
+    parameters: [{$ref: "#/components/parameters/HouseholdID"}]
+    get:
+      summary: Who owes whom
+      responses:
+        "200":
+          description: Net position per person and suggested payments.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [currency, balances, transfers]
+                properties:
+                  currency: {$ref: "#/components/schemas/Currency"}
+                  balances:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [userId, displayName, netCents, isMember]
+                      properties:
+                        userId: {type: string, format: uuid}
+                        displayName: {type: string}
+                        netCents: {type: integer, format: int64, description: Positive means owed money.}
+                        isMember: {type: boolean}
+                  transfers:
+                    type: array
+                    items:
+                      type: object
+                      additionalProperties: false
+                      required: [fromUserId, toUserId, amountCents]
+                      properties:
+                        fromUserId: {type: string, format: uuid}
+                        toUserId: {type: string, format: uuid}
+                        amountCents: {type: integer, format: int64}
+        "404": {$ref: "#/components/responses/Error"}
+
+  /v1/households/{householdID}/settlements:
+    parameters: [{$ref: "#/components/parameters/HouseholdID"}]
+    get:
+      summary: Past settlements (latest 100)
+      responses:
+        "200":
+          description: Settlements.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [settlements]
+                properties:
+                  settlements: {type: array, items: {$ref: "#/components/schemas/Settlement"}}
+        "404": {$ref: "#/components/responses/Error"}
+    post:
+      summary: Record a payment between two people
+      description: You must be the payer, the receiver or an owner. The amount cannot exceed what is owed.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [fromUserId, toUserId, amountCents]
+              properties:
+                fromUserId: {type: string, format: uuid}
+                toUserId: {type: string, format: uuid}
+                amountCents: {type: integer, format: int64, minimum: 1}
+      responses:
+        "201":
+          description: Recorded.
+          content: {application/json: {schema: {$ref: "#/components/schemas/Settlement"}}}
+        "403": {$ref: "#/components/responses/Error"}
+        "404": {$ref: "#/components/responses/Error"}
+        "409": {$ref: "#/components/responses/Error"}
+
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer, bearerFormat: JWT}
+  parameters:
+    HouseholdID: {name: householdID, in: path, required: true, schema: {type: string, format: uuid}}
+  requestBodies:
+    RefreshToken:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [refreshToken]
+            properties:
+              refreshToken: {type: string, maxLength: 200}
+    Expense:
+      required: true
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required: [description, category, amountCents, currency, paidBy, spentOn, split]
+            properties:
+              description: {type: string, minLength: 1, maxLength: 120}
+              note: {type: string, maxLength: 500}
+              category: {$ref: "#/components/schemas/Category"}
+              amountCents: {type: integer, format: int64, minimum: 1, maximum: 1000000000}
+              currency: {$ref: "#/components/schemas/Currency"}
+              paidBy: {type: string, format: uuid}
+              spentOn: {type: string, format: date}
+              split:
+                type: object
+                additionalProperties: false
+                required: [type]
+                description: equal takes userIds; exact takes shares that add up to amountCents.
+                properties:
+                  type: {type: string, enum: [equal, exact]}
+                  userIds: {type: array, maxItems: 50, items: {type: string, format: uuid}}
+                  shares: {type: array, maxItems: 50, items: {$ref: "#/components/schemas/Share"}}
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: {$ref: "#/components/schemas/Error"}
+  schemas:
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message, requestId]
+          properties:
+            code: {type: string, example: validation_failed}
+            message: {type: string}
+            fields: {type: object, additionalProperties: {type: string}}
+            requestId: {type: string}
+    Health:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status: {type: string}
+    Currency:
+      type: string
+      enum: [AUD, CAD, CHF, CNY, DKK, ETB, EUR, GBP, INR, KES, NGN, NOK, NZD, SEK, USD, ZAR]
+    Category:
+      type: string
+      enum: [groceries, rent, utilities, transport, dining, household, entertainment, other]
+    Role: {type: string, enum: [owner, member]}
+    User:
+      type: object
+      additionalProperties: false
+      required: [id, email, displayName, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        displayName: {type: string}
+        createdAt: {type: string, format: date-time}
+    Tokens:
+      type: object
+      additionalProperties: false
+      required: [accessToken, expiresIn, refreshToken]
+      properties:
+        accessToken: {type: string}
+        expiresIn: {type: integer, description: Seconds}
+        refreshToken: {type: string}
+    AuthResponse:
+      type: object
+      additionalProperties: false
+      required: [user, tokens]
+      properties:
+        user: {$ref: "#/components/schemas/User"}
+        tokens: {$ref: "#/components/schemas/Tokens"}
+    Household:
+      type: object
+      additionalProperties: false
+      required: [id, name, currency, role, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        currency: {$ref: "#/components/schemas/Currency"}
+        role: {$ref: "#/components/schemas/Role"}
+        createdAt: {type: string, format: date-time}
+    Member:
+      type: object
+      additionalProperties: false
+      required: [userId, displayName, email, role, joinedAt]
+      properties:
+        userId: {type: string, format: uuid}
+        displayName: {type: string}
+        email: {type: string}
+        role: {$ref: "#/components/schemas/Role"}
+        joinedAt: {type: string, format: date-time}
+    Invite:
+      type: object
+      additionalProperties: false
+      required: [id, email, createdAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string, nullable: true}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    Share:
+      type: object
+      additionalProperties: false
+      required: [userId, amountCents]
+      properties:
+        userId: {type: string, format: uuid}
+        amountCents: {type: integer, format: int64, minimum: 0}
+    Expense:
+      type: object
+      additionalProperties: false
+      required: [id, description, note, category, amountCents, currency, paidBy, splitType, spentOn, createdBy, createdAt, updatedAt, shares]
+      properties:
+        id: {type: string, format: uuid}
+        description: {type: string}
+        note: {type: string}
+        category: {$ref: "#/components/schemas/Category"}
+        amountCents: {type: integer, format: int64}
+        currency: {$ref: "#/components/schemas/Currency"}
+        paidBy: {type: string, format: uuid}
+        splitType: {type: string, enum: [equal, exact]}
+        spentOn: {type: string, format: date}
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        shares: {type: array, items: {$ref: "#/components/schemas/Share"}}
+    Settlement:
+      type: object
+      additionalProperties: false
+      required: [id, fromUserId, toUserId, amountCents, currency, createdBy, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        fromUserId: {type: string, format: uuid}
+        toUserId: {type: string, format: uuid}
+        amountCents: {type: integer, format: int64}
+        currency: {$ref: "#/components/schemas/Currency"}
+        createdBy: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}

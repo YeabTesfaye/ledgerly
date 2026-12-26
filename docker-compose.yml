@@ -1,0 +1,51 @@
+# Local development only. The credentials here are throwaway values for a
+# database that is bound to localhost.
+name: ledgerly
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ledgerly
+      POSTGRES_PASSWORD: ledgerly_dev
+      POSTGRES_DB: ledgerly
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "ledgerly"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      # Web inbox (MAILPIT_PORT changes the host port). SMTP stays inside the compose network.
+      - "127.0.0.1:${MAILPIT_PORT:-8025}:8025"
+
+  api:
+    build: ./api
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    environment:
+      APP_ENV: development
+      HTTP_ADDR: ":8088"
+      DATABASE_URL: postgres://ledgerly:ledgerly_dev@db:5432/ledgerly?sslmode=disable
+      SMTP_ADDR: mailpit:1025
+      # Empty means "generate a random key at startup" (development only).
+      JWT_SECRET: ${JWT_SECRET:-}
+    ports:
+      # Reachable from your phone on the same Wi-Fi.
+      - "${API_PORT:-8088}:8088"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  db-data:

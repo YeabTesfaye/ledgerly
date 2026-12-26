@@ -1,0 +1,21 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - errorlint
+    - gosec
+    - misspell
+    - revive
+    - sqlclosecheck
+    - unconvert
+    - unparam
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [gosec, revive]
+      - path: internal/store
+        linters: [revive]
+formatters:
+  enable:
+    - gofmt

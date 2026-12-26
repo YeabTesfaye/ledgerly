@@ -50,14 +50,14 @@ lint: ## Formatters, linters and type check
 	cd mobile && npm run typecheck && npm run lint
 
 security: ## The same scanners CI runs
-	cd api && go run github.com/securego/gosec/v2/cmd/gosec@latest -exclude-generated ./...
-	cd api && go run golang.org/x/vuln/cmd/govulncheck@latest ./...
+	cd api && go run github.com/securego/gosec/v2/cmd/gosec@v2.31.0 -exclude-generated ./...
+	cd api && go run golang.org/x/vuln/cmd/govulncheck@v1.11.0 ./...
 	cd mobile && npm audit --audit-level=high
 	cd mobile && npx expo export --platform android --no-bytecode && node scripts/check-secrets.mjs --require-bundle
-	docker run --rm -v "$(CURDIR):/repo" zricethezav/gitleaks:latest git /repo --redact
-	docker run --rm -v "$(CURDIR):/src" semgrep/semgrep semgrep scan --config p/default --error --metrics=off /src
+	docker run --rm -v "$(CURDIR):/repo" zricethezav/gitleaks:v8.30.1 git /repo --redact
+	docker run --rm -v "$(CURDIR):/src" semgrep/semgrep:1.189.0 semgrep scan --config p/default --error --metrics=off /src
 	docker build -t ledgerly-api:scan ./api
-	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:latest image --severity HIGH,CRITICAL --exit-code 1 ledgerly-api:scan
+	docker run --rm -v /var/run/docker.sock:/var/run/docker.sock aquasec/trivy:0.77.0 image --severity HIGH,CRITICAL --exit-code 1 ledgerly-api:scan
 
 generate: ## Regenerate the sqlc code
 	docker run --rm -v "$(CURDIR)/api:/src" -w /src sqlc/sqlc:1.32.0 generate

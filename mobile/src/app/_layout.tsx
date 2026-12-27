@@ -12,6 +12,9 @@ import { Loading } from '@/components/States';
 import { useScreenPrivacy } from '@/lib/privacy';
 import { useColors } from '@/theme';
 
+// Where signed-out users land. Without it the router picks the first file by name.
+export const unstable_settings = { anchor: 'welcome' };
+
 function createQueryClient() {
   return new QueryClient({
     defaultOptions: {

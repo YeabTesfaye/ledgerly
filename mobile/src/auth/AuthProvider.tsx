@@ -19,7 +19,7 @@ const AuthContext = createContext<AuthState | null>(null);
 const NOTICES: Record<SignOutReason, string | null> = {
   user: null,
   expired: 'Your session ended. Please sign in again.',
-  security: 'Your session was used somewhere else, so we ended it. If that was not you, change your password.',
+  security: 'Your sign-in token was used twice, so we ended that session for safety. Please sign in again.',
 };
 
 export function AuthProvider({ children }: { children: ReactNode }) {

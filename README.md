@@ -8,27 +8,19 @@ All data in this repository is fake.
 
 ## Screenshots
 
-| Balances | Expenses | Add expense | Invite | Security settings |
-| --- | --- | --- | --- | --- |
-| ![Balances](docs/screenshots/1-balances.svg) | ![Expenses](docs/screenshots/2-expenses.svg) | ![Add expense](docs/screenshots/3-add-expense.svg) | ![Invite](docs/screenshots/4-invite.svg) | ![Settings](docs/screenshots/5-settings.svg) |
+![Balances, expense list and the add expense form](docs/screenshots/cover.png)
 
-<details>
-<summary>How to capture them (on your phone)</summary>
+The app running in Expo Go on an **Android emulator** against the local API, with the demo data. It has not been tested on a physical phone or on iOS.
 
-1. Follow the quick start below, then sign in as `alex@example.com` / `ledgerly-demo-only`.
-2. In Expo Go, open the developer menu (shake the phone) and turn **Tools button** off, so the floating button is not in the picture.
-3. Take these five screenshots:
+| Households | Expenses | Balances |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/1-households.png" width="250" alt="List of households"> | <img src="docs/screenshots/2-expenses.png" width="250" alt="Expense list with search"> | <img src="docs/screenshots/3-balances.png" width="250" alt="Balances and suggested payments"> |
+| One account, several households, each with its own currency and role. | Who paid what and when, newest first, with search. | Who is owed, who owes, and the payments that settle it. |
 
-| File | Screen |
-| --- | --- |
-| `1-balances.png` | Maple Street Flat → **Balances** |
-| `2-expenses.png` | Maple Street Flat → **Expenses** |
-| `3-add-expense.png` | **Add expense**, filled in but not saved |
-| `4-invite.png` | **Members** → **Create invite code** |
-| `5-settings.png` | Household list → **Settings** (app lock visible) |
-
-4. Copy them to `docs/screenshots/` and change `.svg` to `.png` in the table above.
-</details>
+| Add expense | Members | Security |
+| :---: | :---: | :---: |
+| <img src="docs/screenshots/4-add-expense.png" width="250" alt="Form for a new expense"> | <img src="docs/screenshots/5-members.png" width="250" alt="Members and an invite code"> | <img src="docs/screenshots/6-settings.png" width="250" alt="Profile and security settings"> |
+| Categories, payer, and an equal or exact split. | Roles, and single-use invite codes that expire. | App lock, privacy notice, and logging out everywhere. |
 
 ## Features
 
@@ -75,7 +67,7 @@ You need Docker, Node.js (CI uses 26) and the Expo Go app. Go is only needed to 
 
 ```bash
 make up        # Postgres, API and Mailpit
-make seed      # two households, three users
+make seed      # four households, three users
 make install   # mobile dependencies
 make mobile    # scan the QR code with Expo Go
 ```
@@ -98,7 +90,7 @@ cd mobile && npm ci && npx expo start
 
 ### Connecting a real phone
 
-The phone and computer must be on the same Wi-Fi. In development the app takes the computer's address from Expo and calls port 8088 on it, so usually there is nothing to set. If it cannot connect:
+These steps have not been tried on a physical phone yet. The phone and computer must be on the same Wi-Fi. In development the app takes the computer's address from Expo and calls port 8088 on it, so usually there is nothing to set. If it cannot connect:
 
 1. Find your computer's LAN IP (`ipconfig` on Windows, `ipconfig getifaddr en0` on macOS).
 2. Copy `mobile/.env.example` to `mobile/.env` and set `EXPO_PUBLIC_API_URL=http://<that-ip>:8088`.

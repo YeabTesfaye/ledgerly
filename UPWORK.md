@@ -8,13 +8,14 @@
 
 > A shared household expense app built with React Native and Go, with security designed in from the start: rotating sessions, per-household authorization with tests, biometric app lock and a threat model. It is a self-built demonstration project with fake data, mapped to OWASP MASVS v2 with the remaining gaps documented.
 
-**Images to upload**, in this order (capture them as described in the README):
+**Images to upload**, in this order (all in `docs/screenshots/`, taken on an Android emulator):
 
-1. `1-balances.png` (cover)
-2. `2-expenses.png`
-3. `3-add-expense.png`
-4. `5-settings.png`
-5. The architecture diagram from the README
+1. `cover.png` (cover)
+2. `3-balances.png`
+3. `2-expenses.png`
+4. `4-add-expense.png`
+5. `6-settings.png`
+6. The architecture diagram from the README
 
 **Skill tags**
 

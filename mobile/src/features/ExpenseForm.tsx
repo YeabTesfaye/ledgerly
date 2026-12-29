@@ -44,7 +44,7 @@ export function ExpenseForm({ currency, people, defaults, submitLabel, saving, e
         control={control}
         name="category"
         render={({ field }) => (
-          <Chips label="Category" options={CATEGORIES.map((c) => ({ value: c, label: c }))}
+          <Chips label="Category" options={CATEGORIES.map((c) => ({ value: c, label: c.charAt(0).toUpperCase() + c.slice(1) }))}
             selected={[field.value]} onToggle={field.onChange} />
         )}
       />

@@ -1,6 +1,6 @@
 import { useColorScheme } from 'react-native';
 
-const light = {
+export const light = {
   background: '#F6F7F9',
   surface: '#FFFFFF',
   border: '#E3E6EB',
@@ -17,7 +17,7 @@ const light = {
 
 export type Colors = typeof light;
 
-const dark: Colors = {
+export const dark: Colors = {
   background: '#0F1216',
   surface: '#181C22',
   border: '#2A303A',

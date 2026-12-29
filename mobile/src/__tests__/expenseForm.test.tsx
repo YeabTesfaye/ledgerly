@@ -62,6 +62,17 @@ describe('ExpenseForm', () => {
     expect(onSubmit).not.toHaveBeenCalled();
   });
 
+  it('shows category names capitalised and submits the API value', async () => {
+    const onSubmit = await renderForm();
+    await fireEvent.changeText(screen.getByLabelText('Description'), 'Internet');
+    await fireEvent.changeText(screen.getByLabelText('Amount (EUR)'), '39.99');
+    await fireEvent.press(screen.getByRole('button', { name: 'Utilities' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Add expense' }));
+
+    await waitFor(() => expect(onSubmit).toHaveBeenCalled());
+    expect(onSubmit.mock.calls[0][0]).toMatchObject({ category: 'utilities' });
+  });
+
   it('submits an exact split', async () => {
     const onSubmit = await renderForm();
     await fireEvent.changeText(screen.getByLabelText('Description'), 'Internet');

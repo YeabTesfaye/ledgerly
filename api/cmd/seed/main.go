@@ -29,11 +29,16 @@ func main() {
 }
 
 type expense struct {
-	description, category string
-	cents                 int64
-	paidBy                uuid.UUID
-	daysAgo               int
-	split                 []uuid.UUID
+	description, category, note string
+	cents                       int64
+	paidBy                      uuid.UUID
+	daysAgo                     int
+	split                       []uuid.UUID
+}
+
+type payment struct {
+	from, to uuid.UUID
+	cents    int64
 }
 
 func run(ctx context.Context) error {
@@ -96,29 +101,46 @@ func load(ctx context.Context, q *store.Queries, hash string) error {
 
 	flat := []uuid.UUID{alex, bea, cam}
 	err = household(ctx, q, "Maple Street Flat", "EUR", flat, []expense{
-		{"Monthly rent", "rent", 186000, alex, 25, flat},
-		{"Electricity bill", "utilities", 7430, bea, 18, flat},
-		{"Weekly groceries", "groceries", 6215, cam, 12, flat},
-		{"Internet", "utilities", 3999, alex, 10, flat},
-		{"Cleaning supplies", "household", 1785, bea, 8, flat},
-		{"Pizza night", "dining", 4250, cam, 5, []uuid.UUID{alex, cam}},
-		{"Train tickets", "transport", 2680, alex, 3, []uuid.UUID{alex, bea}},
-		{"Weekly groceries", "groceries", 5832, bea, 1, flat},
-	})
+		{"Monthly rent", "rent", "Paid by bank transfer on the first", 186000, alex, 25, flat},
+		{"Electricity bill", "utilities", "", 7430, bea, 18, flat},
+		{"Weekly groceries", "groceries", "", 6215, cam, 12, flat},
+		{"Internet", "utilities", "", 3999, alex, 10, flat},
+		{"Cleaning supplies", "household", "", 1785, bea, 8, flat},
+		{"Pizza night", "dining", "", 4250, cam, 5, []uuid.UUID{alex, cam}},
+		{"Train tickets", "transport", "Return tickets to the coast", 2680, alex, 3, []uuid.UUID{alex, bea}},
+		{"Weekly groceries", "groceries", "Includes coffee for the month", 5832, bea, 1, flat},
+	}, []payment{{from: cam, to: alex, cents: 40000}})
+	if err != nil {
+		return err
+	}
+	trip := []uuid.UUID{alex, cam}
+	err = household(ctx, q, "Coast Road Trip", "EUR", trip, []expense{
+		{"Fuel", "transport", "", 9120, alex, 16, trip},
+		{"Guest house", "rent", "Two nights", 16400, cam, 15, trip},
+		{"Seafood dinner", "dining", "", 5860, alex, 15, trip},
+	}, nil)
+	if err != nil {
+		return err
+	}
+	garden := []uuid.UUID{bea, alex}
+	err = household(ctx, q, "Garden Plot", "GBP", garden, []expense{
+		{"Seeds and soil", "household", "", 3450, bea, 30, garden},
+		{"Watering hose", "household", "", 2199, alex, 11, garden},
+	}, nil)
 	if err != nil {
 		return err
 	}
 	// Alex is not in this one, which makes household isolation easy to try.
 	cabin := []uuid.UUID{bea, cam}
 	return household(ctx, q, "Lakeside Cabin", "USD", cabin, []expense{
-		{"Firewood", "household", 4500, bea, 20, cabin},
-		{"Boat fuel", "transport", 6380, cam, 9, cabin},
-		{"Board games", "entertainment", 3299, bea, 2, cabin},
-	})
+		{"Firewood", "household", "", 4500, bea, 20, cabin},
+		{"Boat fuel", "transport", "", 6380, cam, 9, cabin},
+		{"Board games", "entertainment", "", 3299, bea, 2, cabin},
+	}, nil)
 }
 
 // household creates a household whose first member is the owner.
-func household(ctx context.Context, q *store.Queries, name, currency string, members []uuid.UUID, expenses []expense) error {
+func household(ctx context.Context, q *store.Queries, name, currency string, members []uuid.UUID, expenses []expense, payments []payment) error {
 	id := uuid.Must(uuid.NewV7())
 	if _, err := q.CreateHousehold(ctx, store.CreateHouseholdParams{ID: id, Name: name, Currency: currency}); err != nil {
 		return err
@@ -135,7 +157,7 @@ func household(ctx context.Context, q *store.Queries, name, currency string, mem
 	for _, e := range expenses {
 		expenseID := uuid.Must(uuid.NewV7())
 		_, err := q.CreateExpense(ctx, store.CreateExpenseParams{
-			ID: expenseID, HouseholdID: id, Description: e.description, Category: e.category,
+			ID: expenseID, HouseholdID: id, Description: e.description, Category: e.category, Note: e.note,
 			AmountCents: e.cents, Currency: currency, PaidBy: e.paidBy, SplitType: "equal",
 			SpentOn: time.Now().AddDate(0, 0, -e.daysAgo), CreatedBy: e.paidBy,
 		})
@@ -150,6 +172,15 @@ func household(ctx context.Context, q *store.Queries, name, currency string, mem
 			if err := q.AddExpenseShare(ctx, store.AddExpenseShareParams{ExpenseID: expenseID, UserID: s.UserID, ShareCents: s.Cents}); err != nil {
 				return err
 			}
+		}
+	}
+	for _, p := range payments {
+		_, err := q.CreateSettlement(ctx, store.CreateSettlementParams{
+			ID: uuid.Must(uuid.NewV7()), HouseholdID: id, FromUser: p.from, ToUser: p.to,
+			AmountCents: p.cents, Currency: currency, CreatedBy: p.from,
+		})
+		if err != nil {
+			return err
 		}
 	}
 	return nil

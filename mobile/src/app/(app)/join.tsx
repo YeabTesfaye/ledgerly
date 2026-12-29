@@ -28,6 +28,7 @@ export default function Join() {
       <Txt color="textMuted">Enter the code you were sent. Only join households run by people you know.</Txt>
       <TextField label="Invite code" value={code} onChangeText={setCode} autoCapitalize="characters" autoCorrect={false}
         placeholder="XXXX-XXXX-XXXX-XXXX" maxLength={40} />
+      <Txt variant="caption" color="textMuted">A code has 16 letters and numbers. Dashes are optional.</Txt>
       <FormError error={accept.error} />
       <Button title="Join household" loading={accept.isPending} disabled={!parsed} onPress={() => parsed && accept.mutate(parsed)} />
     </Screen>
